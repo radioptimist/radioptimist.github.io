@@ -125,6 +125,181 @@ to function because noise power in the FFT will begin to take values higher than
 the concentrated peak signal value. We analyze this phenomena deeper in the next section.
 
 ## When do FFT methods succeed or fail?
+This question will have a dominant effect on our processing throughout the 
+rest of this article, this cliff from the previous example. This error cliff
+is caused by the sudden failure to recover the true frequency from an FFT by 
+taking the maximum value, meaning that noise has produced peaks in the FFT
+larger than the peak created by tone. Since we are unaware of the center
+frequency we are searching for, and these frequencies are not necessarily 
+on the grid of the FFT frequency values, the height of the tone's peak 
+will also follow a random distribution. We will understand when FFT methods
+fail when we understand when amplitude values of the noise distribution 
+reliably grow above the values of the tone energy distribution.
+
+The noise is the more straight-forward of these two problems, noise generated
+in these simulations are drawn from a complex Gaussian, $$\mathcal{CN}(0,1) $$.
+Upon drawing $$N$$ values from this distribution, their FFT will take on a 
+ Rayleigh magnitude distribution with CDF given bellow ($$ \sigma $$ here is 
+ standard deviation for each complex axis after FFT, $$ \sigma^2 = N/(2SNR) $$):
+
+$$
+\begin{align}
+F_w(x) = P(|w| \leq x) &= 1 - \exp(-x^2/(2\sigma^2))\\
+   &= 1 - \exp(-x^2 SNR/N)\\
+\end{align}
+$$
+
+The tone spectral distribution is a bit more nuanced. Since we're going to 
+be looking at magnitude (not mag-squared for reasons that will be discussed 
+later), the frequency domain peak created by a tone will be the magnitude 
+envelope of the sinc function. Since we care about the distribution of peak
+amplitudes, we consider that for any uniform randomly chosen center 
+frequency $$ f \in [-.5,.5] $$. This means that the discrete values of the 
+frequency domain will sample the magnitude sinc function with one sample 
+being within a half sample of the peak. The nearest sample to the peak then 
+will take on a magnitude value as a function of a random variable:
+$$ Y = A N sinc(X), X \sim \mathcal{U}(0,.5) $$. Technically, the uniform
+distribution could be over $$ [-.5,.5] $$ but the distribution is symmetric
+and halving the domain of $$ X $$ doesn't change the distribution of $$ Y $$. 
+One thing it does do is make the function over $$X$$ monotonic and therefore 
+easier to calculate the PDF of $$Y$$, which we will need for analyzing when the 
+signal distribution is greater than the noise distribution.
+We note that since $$SNR$$ is already a function of $$A$$, we can set $$A=1$$
+without loss of generality and make some expressions more legible for this
+section.
+The PDF of a monotonic function of a random variable can be written as 
+{% cite allofstats %}:
+
+$$
+\begin{align}
+f_Y(y) &= f_X(s(y)) \left| \frac{\partial s(y)}{\partial y} \right| \\
+    y  &= r(x) \\
+    x  &= r^{-1}(y) = s(y) \\
+    y & \in [r(x) \forall x \in X]
+\end{align}
+$$
+
+In our case, $$y = r(x), r = A N sinc $$, and the inverse function over our interval
+is $$ x = sinc^{-1}(y / (A N))$$. This leaves us with the PDF, ($$A==1$$):
+
+$$
+\begin{align}
+f_Y(y) &= sinc^{-1}(y / N) \left| \frac{\partial sinc^{-1}(y/N}{\partial y} \right| \\
+      y & \in [ N sinc(.5), N sinc(0)]
+\end{align}
+$$
+
+This function, while defined poorly from an analytical
+sense is at least well behaved numerically except for the derivative near 
+$$y = 1$$. To get around this complication, we compute the PDF numerically with 
+histogram accumulation of $$ y = sinc(x) $$ where $$x$$ is a large number of 
+samples drawn from  $$ x \sim \mathcal{U}(0,.5) $$. 
+
+Armed now with the CDF of our noise distribution and the PDF of our 
+signal distribution, we can integrate the CDF over the PDF over the range of the
+PDF to determine the probability that the signal energy is greater than the noise 
+energy. We recall that our CDF is for a single draw of noise energy in the frequency
+domain, so we will need to draw $$N$$ times. Since our noise energy is independent, 
+this effectively becomes raising the CDF for noise to the $$N$$ power. For 
+independent variables $$N,SNR$$, our expression for probability becomes:
+
+$$
+\begin{align}
+P(Y > X) &= \int_{-\infty}^{\infty} F_X(y) f_Y(y) dy \\
+         &= \int_{N sinc(.5)}^{N sinc(1)} \left(1 - \exp(-y^2 SNR/N) \right)^N sinc^{-1}(y / N) \left| \frac{\partial sinc^{-1}(y/N)}{\partial y} \right| dy
+\end{align}
+$$
+
+I compute this integral numerically over the same values used in
+experiments in the last section and throughout the rest of the article 
+in the image bellow. We note that we primarily conduct numerical tests
+with 50 trials for each $$SNR, N$$, and a single missed detection skews the 
+MSE in log scale tremendously. Therefore I show the image of probability
+thresholded to $$(50-1)/50$$ to compare with the other recovery trials throughout.
+This thresholded image recreates the frequency recovery failure mode when
+noise has produced a frequency sample with energy greater than the signal.
+
+{%include figure popup=True image_path="/assets/images/dsp/freq_estimation/fft_noise_prob.svg" caption="Probability that
+signal energy concentrated in one bin is greater than all noise frequency bins given $$SNR, N$$" %}
+
+Perhaps more useful generically, we can also generate a sampled image much larger
+than the range of $$SNR, N$$ sampled in the other experiments here. This lets us
+come up with a few rules of thumb for when we should expect to be able to 
+recover frequency in general. Here we test several line candidates:
+
+{%include figure popup=True image_path="/assets/images/dsp/freq_estimation/fft_noise_lines.svg" caption="Several
+lines use to model the lower bound on $$N$$ needed to recover a tone via FFT at a given $$SNR$$"%}
+
+These lines fit decently, but are only a rule of thumb and are not rigorously derived.
+The line $$ N > 16/SNR^{1.08}$$ seems to provide the tighter lowest bound, but provides
+a function that's pretty intolerable. The line $$N > 64/SNR$$ is not as tight but is 
+fairly trivial to remember.
+
+## The free improvement, Parabolic fitting
+When taking an FFT of a tone, it's not strictly correct to say that all the signal energy
+collects into a single frequency bin. The frequency peak is actually spread over a sinc
+function that centers on the true continuous frequency value $$f$$. When $$f$$ is perfectly
+on a frequency bin center of the FFT, then all the signal energy is contained in a single bin,
+but any deviation from this and energy is scattered across many bins following a sinc function.
+This means that multiple bins contain information about the frequency peak and we 
+can use that to our advantage. We also don't really have to pay for this information, since 
+we're already taking the FFT, this scattered energy is always available to use.
+
+Fitting a sinc function to data sounds like the strongest path forward, but it has diminishing
+returns. As noise energy increases, the values of the sinc function far away from the peak 
+will be completely covered, and attempting to fit to theses contaminated points may be 
+counter-productive. But for the points immediately left and right of the peak, there's
+use in attempting to fit a parabola to find a more accurate frequency peak. The
+following code first estimates the peak with a max, then finds the values left 
+and right of the peak (subject to circular wrap) and solves for the point where
+the parabola that fits these points would have a slope of zero.
+
+{%highlight python linenos=table%}
+def parabolic(data):
+    F = np.abs(np.fft.fft(data))
+    freq = np.fft.fftfreq(len(data))
+    middle = np.argmax(F)
+    left  = (middle-1) % len(data)
+    right = (middle+1) % len(data)
+    L = F[left]
+    M = F[middle]
+    R = F[right]
+    shift = .5 * (L - R) / (L - 2*M + R)
+    return freq[middle] + shift/len(data)
+{%endhighlight%}
+
+When tested over $$SNR,N$$, the MSE surface has the same shape as the 
+surface generated by basic estimation as shown by the consistent ratio
+of the surface to $$1/(12N^2)$$. The difference here is that the parabolic
+fit has a smaller variance than the basic FFT estimation by approximately
+4.58 dB. 
+{%include figure popup=True image_path="/assets/images/dsp/freq_estimation/parabolic_precision.svg" caption="Parabolic MSE."%}
+The cliff of error regarding the selection of initial FFT peak is still present 
+as is to be expected. Using additional points to solve for the frequency peak 
+complicates how the method degrades with $$SNR$$, this complication is not 
+explored here, but empirically, we see the performance improve with a negligible cost.
+
+Note here that the parabola is fit to the modulus (absolute value) of the FFT
+NOT the modulus squared. This is because the sinc function between $$ [-.5,.5]$$
+samples is much better modeled by a parabola than a squared sinc function.
+Bellow, we compare a sinc function and a squared sinc function to the parabolas that 
+are created by fitting the left, right, and center points. At both a half sample
+and a full sample away, the parabola most closely fits the sinc, not the squared sinc.
+
+{%include figure popup=True image_path="/assets/images/dsp/freq_estimation/sinc_parab_half.svg" caption="Three-point
+parabolas compared to their generating curves for sinc and squared sinc at half sample radius."%}
+
+{%include figure popup=True image_path="/assets/images/dsp/freq_estimation/sinc_parab_full.svg" caption="Three-point
+parabolas compared to their generating curves for sinc and squared sinc at a whole sample radius."%}
+
+When we gradually increase the sample radius and fit to sinc and squared sinc, the 
+MSE to the generating function from the three-point fit parabola is shown bellow.
+
+{%include figure popup=True image_path="/assets/images/dsp/freq_estimation/sinc_parab_compare.svg" caption="Three-point
+parabolas compared to their generating curves (MSE) for sinc and squared sinc for various radii"%}
+
+Clearly, sinc is better suited to approximation than a squared sinc.
+
 
 ## Cramér-Rao Lower Bound
 This topic definitely deserves its own set of articles, but to have an idea 
