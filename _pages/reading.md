@@ -47,7 +47,10 @@ I’ve been meaning to keep a list of books I’ve been reading since I’ve fin
  - *Project Hail Mary* by Andy Weir
  - *Effective Modern C++* by Scott Meyers
  - *The Winter of Our Discontent* by John Steinbeck
- - *The Prime Number Conspiracy: The Biggest Ideas in Math from Quanta* editted by Thomas Lin
+ - *The Prime Number Conspiracy: The Biggest Ideas in Math from Quanta* edited by Thomas Lin
+ - *All the Pretty Horses* by Cormac McCarthy
+ - *Sapiens* by Yuval Noah Harari
+ - *Who We Are and How We Got Here* by David Reich
 
 ### 2025
  - *The New Rules of War* by Sean McFate

@@ -300,6 +300,50 @@ parabolas compared to their generating curves (MSE) for sinc and squared sinc fo
 
 Clearly, sinc is better suited to approximation than a squared sinc.
 
+## Sinc Interpolation
+This technique is a dead-simple way to improve the frequency resolution of an
+FFT estimation: sinc interpolation. The idea here is to pad the original signal
+with zeros before taking an FFT. The resolution of the frequency domain is increased
+using a sinc function as the interpolation kernel. This is of course at the expense
+of computing larger FFT. Code that performs this simple operation is shown bellow.
+
+{%highlight python linenos=table%}
+def sinc_interp(data,interp = 2):
+    wrap = np.hstack([data, np.zeros(len(data) * (interp-1))])
+    F = np.fft.fft(wrap)
+    freq = np.fft.fftfreq(len(wrap))
+    return freq[np.argmax(np.abs(F))]
+{%endhighlight%}
+
+While not practical for large scale or real-time applications, this method is a 
+favorite for quick analysis. Bellow we observe the improvement of frequency estimate
+variance as we increase the degree of interpolation (variable "interp" in code).
+
+{%include figure popup=True image_path="/assets/images/dsp/freq_estimation/sinc_interp_02.svg" caption="FFT
+frequency estimation using zeros to increase the length of the signal to two times the original signal length"%}
+
+{%include figure popup=True image_path="/assets/images/dsp/freq_estimation/sinc_interp_04.svg" caption="FFT
+frequency estimation using zeros to increase the length of the signal to four times the original signal length"%}
+
+{%include figure popup=True image_path="/assets/images/dsp/freq_estimation/sinc_interp_08.svg" caption="FFT
+frequency estimation using zeros to increase the length of the signal to eight times the original signal length"%}
+
+{%include figure popup=True image_path="/assets/images/dsp/freq_estimation/sinc_interp_16.svg" caption="FFT
+frequency estimation using zeros to increase the length of the signal to sixteen times the original signal length"%}
+
+We observe that a majority of the MSE improves linearly with the increase to FFT length.
+We can approximate the MSE of FFT sinc interpolation with the expression $$\frac{1}{(kN)^2}$$, 
+where $$k$$ is the variable "interp" in the code implementation.
+
+We can see something very fascinating however as we increase the degree of interpolation.
+If we were able to endlessly increase resolution by increasing interpolation, the distribution
+that compares experimental and theoretical MSE limit would remain tight. However we see that the 
+distribution actually begins to smear as we increase interpolation; some experiments don't improve
+as much as we would expect them to. We can actually see this on the map of MSE near 0dB $$SNR$$ for 
+small values of $$N$$. The MSE there does not appear to behave like the $$\frac{1}{N^2}$$, it appears
+increase in MSE as we get nearer to the FFT error cliff. We have hit a sort of MSE bedrock here.
+To understand why, we need to understand the estimation lower-bound: The Cramér-Rao Lower Bound.
+
 
 ## Cramér-Rao Lower Bound
 This topic definitely deserves its own set of articles, but to have an idea 
