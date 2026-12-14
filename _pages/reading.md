@@ -51,6 +51,14 @@ I’ve been meaning to keep a list of books I’ve been reading since I’ve fin
  - *All the Pretty Horses* by Cormac McCarthy
  - *Sapiens* by Yuval Noah Harari
  - *Who We Are and How We Got Here* by David Reich
+ - *Life 3.0* by Max Tegmark
+ - *Leviathan Wakes* by James S.A. Corey
+ - *Exhalation* by Ted Chang
+ - *Caliban's War* by James S.A. Corey
+ - *The Grapes of Wrath* by John Steinbeck
+ - *Determined* by Robert M. Sapolsky
+ - *Abaddon's Gate* by James S.A. Corey
+ - *I Am A Strange Loop* by Douglas Hofstadter
 
 ### 2025
  - *The New Rules of War* by Sean McFate
