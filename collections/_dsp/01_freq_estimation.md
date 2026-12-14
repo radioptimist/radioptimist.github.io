@@ -70,7 +70,7 @@ each experiment and the quality of the estimator is measured with the MSE:
 
 $$
 \begin{align}
-    MSE_{\hat{X}} &= \frac{1}{K}\sum_{n=0}^{K-1}\left( X_i - \hat{X_i} \right)^2 \\
+    MSE_{\hat{X}} &= \frac{1}{K}\sum_{i=0}^{K-1}\left( X_i - \hat{X_i} \right)^2 \\
     i & \in [0,1,...,K-1]
 \end{align}
 $$
